@@ -1,0 +1,244 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chubby Board | Admin</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ background:#090914;
+ color:#fff;
+ font-family:Arial,sans-serif;
+ min-height:100vh;
+ display:grid;
+ place-items:center;
+ padding:20px
+}
+.panel{
+ width:100%;
+ max-width:420px;
+ padding:30px;
+ border:1px solid #ffffff20;
+ border-radius:24px;
+ background:#ffffff0b;
+ backdrop-filter:blur(20px);
+ box-shadow:0 20px 60px #0008
+}
+.logo{
+ width:55px;
+ height:55px;
+ border-radius:17px;
+ background:#6338d8;
+ display:grid;
+ place-items:center;
+ font-size:27px;
+ margin-bottom:25px
+}
+h1{font-size:25px;margin:0 0 8px}
+p{color:#aaa;font-size:14px;line-height:1.6}
+label{
+ display:block;
+ font-size:13px;
+ margin:20px 0 8px;
+ color:#ccc
+}
+input{
+ width:100%;
+ padding:15px;
+ border-radius:12px;
+ border:1px solid #ffffff25;
+ background:#ffffff0b;
+ color:white;
+ font-size:15px;
+ outline:none
+}
+button{
+ width:100%;
+ padding:15px;
+ border:0;
+ border-radius:12px;
+ background:#7953ed;
+ color:white;
+ font-weight:bold;
+ font-size:15px;
+ margin-top:22px;
+ cursor:pointer
+}
+button:disabled{opacity:.5}
+#message{color:#ff8585;min-height:20px;font-size:13px}
+#dashboard{display:none;width:100%;max-width:900px}
+.cards{
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+ gap:15px;
+ margin-top:25px
+}
+.card{
+ background:#ffffff0c;
+ border:1px solid #ffffff20;
+ padding:22px;
+ border-radius:18px
+}
+.card h2{font-size:14px;color:#aaa;font-weight:normal}
+.card strong{font-size:25px}
+.top{
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ gap:15px
+}
+.logout{width:auto;margin:0;padding:11px 18px}
+</style>
+</head>
+
+<body>
+
+<section class="panel" id="login">
+ <div class="logo">⌨</div>
+ <h1>Chubby Board</h1>
+ <p>Secure Administration Portal</p>
+
+ <form id="loginForm">
+  <label>Admin Email</label>
+  <input id="email" type="email" required placeholder="Enter admin email">
+
+  <label>Password</label>
+  <input id="password" type="password" required placeholder="Enter password">
+
+  <button id="loginBtn" type="submit">Secure Login</button>
+ </form>
+
+ <p id="message"></p>
+</section>
+
+<section id="dashboard">
+ <div class="top">
+  <div>
+   <h1>Admin Dashboard</h1>
+   <p>Chubby Board Analytics</p>
+  </div>
+  <button class="logout" id="logoutBtn">Logout</button>
+ </div>
+
+ <div class="cards">
+  <div class="card">
+   <h2>Total Users</h2>
+   <strong>—</strong>
+  </div>
+
+  <div class="card">
+   <h2>Active Users</h2>
+   <strong>—</strong>
+  </div>
+
+  <div class="card">
+   <h2>Keyboard Usage</h2>
+   <strong>—</strong>
+  </div>
+
+  <div class="card">
+   <h2>App Version</h2>
+   <strong>—</strong>
+  </div>
+ </div>
+
+ <p>Analytics data connection will be added in the next step.</p>
+</section>
+
+<script type="module">
+
+import { initializeApp }
+from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+
+import {
+ getAuth,
+ signInWithEmailAndPassword,
+ onAuthStateChanged,
+ signOut
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+
+import {
+ getFirestore,
+ doc,
+ getDoc
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+const firebaseConfig = {
+ apiKey: "AIzaSyAUaBBVYR-FB3BJ7fX0KMtQN75WpykORss",
+ authDomain: "chubby-board-analytics.firebaseapp.com",
+ projectId: "chubby-board-analytics",
+ storageBucket: "chubby-board-analytics.firebasestorage.app",
+ messagingSenderId: "977080873036",
+ appId: "1:977080873036:web:95270b3926400f974844e9",
+ measurementId: "G-K2T3PG99HL"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+const login = document.getElementById("login");
+const dashboard = document.getElementById("dashboard");
+const message = document.getElementById("message");
+const loginBtn = document.getElementById("loginBtn");
+
+async function verifyAdmin(user) {
+ const adminRef = doc(db, "admins", user.uid);
+ const adminSnap = await getDoc(adminRef);
+
+ return adminSnap.exists()
+  && adminSnap.data().role === "admin";
+}
+
+onAuthStateChanged(auth, async user => {
+ login.style.display = "block";
+ dashboard.style.display = "none";
+
+ if (!user) return;
+
+ try {
+  if (await verifyAdmin(user)) {
+   login.style.display = "none";
+   dashboard.style.display = "block";
+  } else {
+   await signOut(auth);
+   message.textContent = "Access denied. Admin account only.";
+  }
+ } catch (error) {
+  await signOut(auth);
+  message.textContent = "Verification failed. Check Firebase Rules.";
+ }
+});
+
+document.getElementById("loginForm").addEventListener("submit", async e => {
+ e.preventDefault();
+
+ message.textContent = "";
+ loginBtn.disabled = true;
+ loginBtn.textContent = "Verifying...";
+
+ try {
+  await signInWithEmailAndPassword(
+   auth,
+   document.getElementById("email").value.trim(),
+   document.getElementById("password").value
+  );
+ } catch (error) {
+  message.textContent = "Login failed. Check your email and password.";
+ } finally {
+  loginBtn.disabled = false;
+  loginBtn.textContent = "Secure Login";
+ }
+});
+
+document.getElementById("logoutBtn").addEventListener("click", () => {
+ signOut(auth);
+});
+
+</script>
+</body>
+</html>
